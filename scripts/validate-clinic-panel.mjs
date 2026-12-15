@@ -60,7 +60,7 @@ const CLINICS = [
 ];
 const sortPromo = new Function(
   `const clinics = ${JSON.stringify(CLINICS)};` +
-  `${grab(html, "normalizeText")}\n${grab(html, "isRegularPromoForClinic")}\n${grab(html, "sortPromoItemsForClinic")}; return sortPromoItemsForClinic;`
+  `${grab(html, "normalizeText")}\n${grab(html, "sheetItemNames")}\n${grab(html, "toAppItemName")}\n${grab(html, "isRegularPromoForClinic")}\n${grab(html, "sortPromoItemsForClinic")}; return sortPromoItemsForClinic;`
 )();
 
 const PROMOS = [
@@ -278,7 +278,7 @@ assert.ok(!gapsFound.some(r => r.clinic.id === "p4"));
 
 // --- isRegularPromoForClinic: 앱과 구글시트의 이름 표기가 달라도 면제되는가 ---
 const isRegular = new Function(
-  `${grab(html, "normalizeText")}\n${grab(html, "isRegularPromoForClinic")}; return isRegularPromoForClinic;`
+  `${grab(html, "normalizeText")}\n${grab(html, "sheetItemNames")}\n${grab(html, "toAppItemName")}\n${grab(html, "isRegularPromoForClinic")}; return isRegularPromoForClinic;`
 )();
 
 // 실제로 새던 조합: 앱은 '종이컵 (1,000개)', 시트는 '종이컵(1,000개)' — 괄호 앞 공백 차이
@@ -302,7 +302,7 @@ assert.equal(isRegular({ regularPromos: ["", "  "] }, "종이컵"), false);
 
 // --- findMischargedRegularItems / applyRegularItemRefunds: 잘못 차감된 정기 품목 정정 ---
 const refundFns = new Function(
-  `${grab(html, "normalizeText")}\n${grab(html, "isRegularPromoForClinic")}\n` +
+  `${grab(html, "normalizeText")}\n${grab(html, "sheetItemNames")}\n${grab(html, "toAppItemName")}\n${grab(html, "isRegularPromoForClinic")}\n` +
   `${grab(html, "findMischargedRegularItems")}\n${grab(html, "applyRegularItemRefunds")};` +
   `return { findMischargedRegularItems, applyRegularItemRefunds };`
 )();
@@ -356,21 +356,44 @@ assert.equal(byId.t1.items.length, 1);
 assert.equal(refundFns.findMischargedRegularItems(RC, RT).length, 0);
 
 // --- 구글시트 붙여넣기 양식 ---
-// 시트 값을 주입해 실제 동작을 본다. dispatchSyncState는 앱 전역이다.
-const SHEET_ITEMS = ["종이컵(1,000개)", "각티슈(24개)", "핸드페이퍼 타월(5,000매)"];
 const sheetFns = new Function(
-  `const dispatchSyncState = { records: ${JSON.stringify(SHEET_ITEMS.map(i => ({ item: i })))} };` +
   `${html.slice(html.indexOf("const SHEET_COLUMNS"), html.indexOf("// 신청 한 건을 시트 행으로"))}` +
   `${grab(html, "normalizeText")}\n${grab(html, "buildDispatchRequestRow")}\n${grab(html, "buildDispatchRequestTsv")};` +
   `return { toSheetItemName, isSheetItem, sheetItemOptions, buildDispatchRequestRow, buildDispatchRequestTsv };`
 )();
 
-// 앱 표기를 시트에 실제로 쓰인 값으로 바꾼다.
-assert.equal(sheetFns.toSheetItemName("종이컵 (1,000개)"), "종이컵(1,000개)");
-assert.equal(sheetFns.toSheetItemName("각티슈 (24개)"), "각티슈(24개)");
-// 규칙으로는 못 맞추는 값 — 타월 앞 공백이 시트에 살아 있다. 시트 값을 그대로 써야 한다.
-assert.equal(sheetFns.toSheetItemName("핸드페이퍼 타월 (5,000매)"), "핸드페이퍼 타월(5,000매)");
-assert.equal(sheetFns.toSheetItemName("핸드페이퍼타월(5,000매)"), "핸드페이퍼 타월(5,000매)");
+// 앱 표기·옛 시트 표기를 시트 새 품목표 이름으로 바꾼다.
+const CUP = "오스템 종이컵(1,000개입)", TISSUE = "오스템 미용티슈 직사각 250매 X 24갑";
+const MINI = "오스템 미용티슈 정사각 100매 X 36각(미니각티슈)", TOWEL = "핸드타올(오스템,프리미엄)(100매*50밴드)";
+assert.equal(sheetFns.toSheetItemName("종이컵"), CUP);
+assert.equal(sheetFns.toSheetItemName("종이컵 (1,000개)"), CUP);
+assert.equal(sheetFns.toSheetItemName("각티슈"), TISSUE);
+assert.equal(sheetFns.toSheetItemName("각티슈(24개)"), TISSUE);
+assert.equal(sheetFns.toSheetItemName("미니각티슈 (36개)"), MINI);
+assert.equal(sheetFns.toSheetItemName("핸드페이퍼 타월(5,000매)"), TOWEL);
+sheetFns.sheetItemOptions().forEach(n => assert.equal(sheetFns.toSheetItemName(n), n));
+
+// 시트 출고 줄이 앱 품목(단가)으로 이어진다 — 안 이어지면 차감이 조용히 빠진다
+const APP_ITEMS = ["종이컵 (1,000개)", "각티슈 (24개)", "아이스팩 (200개/1박스)", "핸드페이퍼 타월 (5,000매)", "미니각티슈 (36개)"];
+const lookup = new Function("promoItems",
+  ["normalizeText", "sheetItemNames", "toAppItemName", "findPromoItemByName", "matchPromoItem"].map(n => grab(html, n)).join("\n") +
+  "; return { findPromoItemByName, matchPromoItem };"
+)(APP_ITEMS.map(name => ({ name })));
+[[CUP, 0], [TISSUE, 1], ["아이스팩 (200개/1박스)", 2], [TOWEL, 3], [MINI, 4],
+ ["종이컵(1,000개)", 0], ["각티슈(24개)", 1], ["핸드페이퍼 타월(5,000매)", 3], ["각티슈", 1], ["미니각티슈", 4]].forEach(([raw, i]) => {
+  assert.equal(lookup.findPromoItemByName(raw)?.name, APP_ITEMS[i], raw);
+  assert.equal(lookup.matchPromoItem(raw), APP_ITEMS[i], raw);
+});
+assert.equal(lookup.findPromoItemByName("물티슈 (100매)"), null);
+
+// 정기 품목 면제도 새 표기에서 유지된다. 미니각티슈는 각티슈와 다른 품목이라 면제하지 않는다.
+assert.equal(isRegular({ regularPromos: ["각티슈"] }, TISSUE), true);
+assert.equal(isRegular({ regularPromos: ["종이컵"] }, CUP), true);
+assert.equal(isRegular({ regularPromos: ["종이컵 (1,000개)"] }, CUP), true);
+assert.equal(isRegular({ regularPromos: ["각티슈"] }, MINI), false);
+assert.equal(isRegular({ regularPromos: ["각티슈"] }, "미니각티슈 (36개)"), false);
+assert.equal(isRegular({ regularPromos: ["미니각티슈 (36개)"] }, MINI), true);
+assert.equal(isRegular({ regularPromos: ["미니각티슈 (36개)"] }, TISSUE), false);
 
 // 이 대장에 없는 품목은 신청 대상이 아니다.
 assert.equal(sheetFns.isSheetItem("종이컵 (1,000개)"), true);
@@ -387,7 +410,7 @@ const row = sheetFns.buildDispatchRequestRow(ENTRY);
 assert.equal(row.length, 13);
 assert.equal(row[0], "9월");
 assert.equal(row[2], "예일치과");
-assert.equal(row[4], "종이컵(1,000개)");
+assert.equal(row[4], CUP);
 assert.equal(row[7], 2);
 assert.equal(row[10], "예일치과");
 assert.equal(row[11], "경기 파주시 ...");

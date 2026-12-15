@@ -1673,11 +1673,12 @@ function migrateBrochureDrugs() {
 
 function getDefaultPromoItems() {
   return [
-    { id: uid(), name: '종이컵 (1,000개)', price: 16500, category: '소모품' },
-    { id: uid(), name: '각티슈 (24개)', price: 42500, category: '소모품' },
-    { id: uid(), name: '아이스팩 (200개/1박스)', price: 115500, category: '소모품' },
+    { id: uid(), name: '종이컵 (1,000개)', price: 13000, category: '소모품' },
+    { id: uid(), name: '각티슈 (24개)', price: 37000, category: '소모품' },
+    { id: 'promo-mini-tissue-36', name: '미니각티슈 (36개)', price: 37000, category: '소모품' },
+    { id: uid(), name: '아이스팩 (200개/1박스)', price: 82000, category: '소모품' },
     { id: uid(), name: '위생방수지 (100매)', price: 4900, category: '소모품' },
-    { id: uid(), name: '핸드페이퍼 타월 (5,000매)', price: 37000, category: '소모품' },
+    { id: uid(), name: '핸드페이퍼 타월 (5,000매)', price: 34000, category: '소모품' },
     { id: uid(), name: '뷰센 H (10개)', price: 54000, category: '치과용품' },
     { id: uid(), name: '뷰센 7 (10개)', price: 54000, category: '치과용품' },
     { id: uid(), name: '뷰센 15 (10개)', price: 54000, category: '치과용품' },
@@ -1688,17 +1689,17 @@ function getDefaultPromoItems() {
     { id: uid(), name: '뷰센 G (10개)', price: 54000, category: '치과용품' },
     { id: uid(), name: '뷰센 O (10개)', price: 54000, category: '치과용품' },
     { id: uid(), name: '뷰센 더블와이드 칫솔 *12EA', price: 24000, category: '치과용품' },
-    { id: uid(), name: '뷰센 S + 칫솔 1:1 세트', price: 7600, category: '치과용품' },
-    { id: uid(), name: '뷰센 C + 칫솔 1:1 세트', price: 7600, category: '치과용품' },
-    { id: uid(), name: '뷰센 G + 칫솔 1:1 세트', price: 7600, category: '치과용품' },
-    { id: uid(), name: '뷰센 30 + 칫솔 1:1 세트', price: 7600, category: '치과용품' },
+    { id: uid(), name: '뷰센 S + 칫솔 1:1 세트', price: 8000, category: '치과용품' },
+    { id: uid(), name: '뷰센 C + 칫솔 1:1 세트', price: 8000, category: '치과용품' },
+    { id: uid(), name: '뷰센 G + 칫솔 1:1 세트', price: 8000, category: '치과용품' },
+    { id: uid(), name: '뷰센 30 + 칫솔 1:1 세트', price: 8000, category: '치과용품' },
     { id: uid(), name: '리도카글액 500ml', price: 15200, category: '약제' },
     { id: uid(), name: '리도카겔 30G', price: 19400, category: '약제' },
     { id: uid(), name: '제로미아액 40ML', price: 7000, category: '약제' },
     { id: uid(), name: 'PDRN(5)', price: 99000, category: '약제' },
     { ...COOLZERO_GARGLE, hideInList: true },
     { id: uid(), name: '오스타민D 덴탈세트', price: 24000, category: '선물세트' },
-    { id: uid(), name: '오스템 패밀리 여행용키트 4개입', price: 13500, category: '선물세트' },
+    { id: uid(), name: '오스템 패밀리 여행용키트 4개입', price: 15000, category: '선물세트' },
   ];
 }
 
@@ -2718,36 +2719,47 @@ function buildAddressSuggestions(clinicList, records) {
 const SHEET_COLUMNS = ['월', '영업본부', '요양기관명', '신청인', '항목', '연락처', '품목코드',
   '발주수량', '단가', '금액', '수령지(출고지점)', '주소', '출고 상황'];
 
-// 시트의 항목 칸은 드롭다운이고 허용 품목이 정해져 있다(시트 상단: 종이컵·각티슈·핸드페이퍼·아이스팩).
-// 글자가 하나라도 다르면 유효하지 않은 값이 되므로 표기를 추측하지 않는다.
-// 시트에 실제로 쓰인 값을 그대로 쓴다 — 읽기 동기화가 가져온 records가 그 목록이다.
-// (실측: '핸드페이퍼 타월(5,000매)'은 타월 앞 공백이 살아 있어 규칙으로는 못 맞춘다)
-const SHEET_ITEM_FALLBACK = ['종이컵(1,000개)', '각티슈(24개)', '핸드페이퍼 타월(5,000매)', '아이스팩(200개/1박스)'];
-
-function sheetItemOptions() {
-  const fromSheet = [...new Set((dispatchSyncState.records || []).map(r => r.item).filter(Boolean))];
-  return fromSheet.length ? fromSheet.sort() : SHEET_ITEM_FALLBACK;
+// 앱 품목명 → 시트 품목표 표기. 2026-12 영업지원실이 품목표를 새로 만들면서 이름이 모두 바뀌었다.
+// 새 신청 줄은 이 글자 그대로여야 시트 수식이 코드·단가를 찾는다(단가는 시트와 앱이 일부러 다르다).
+// 이름이 또 바뀌면 여기만 고친다. 옛 표기('각티슈(24개)')는 글자 비교로 계속 맞는다.
+function sheetItemNames() {
+  return {
+    '종이컵 (1,000개)': '오스템 종이컵(1,000개입)',
+    '각티슈 (24개)': '오스템 미용티슈 직사각 250매 X 24갑',
+    '미니각티슈 (36개)': '오스템 미용티슈 정사각 100매 X 36각(미니각티슈)',
+    '핸드페이퍼 타월 (5,000매)': '핸드타올(오스템,프리미엄)(100매*50밴드)',
+    '아이스팩 (200개/1박스)': '아이스팩 (200개/1박스)',
+  };
 }
 
-// 앱 품목명을 시트 표기로 맞춘다. 공백·괄호를 지운 뒤 비교해 실제 시트 값을 돌려준다.
-function toSheetItemName(name) {
+// 시트 새 표기면 앱 품목명으로, 아니면 그대로. 품목 이름을 비교하는 곳은 모두 이걸 거친다.
+function toAppItemName(name) {
   const key = normalizeText(name || '');
-  if (!key) return '';
-  const hit = sheetItemOptions().find(opt => {
-    const o = normalizeText(opt);
-    return !!o && (o === key || o.includes(key) || key.includes(o));
+  const hit = Object.entries(sheetItemNames()).find(([, sheet]) => normalizeText(sheet) === key);
+  return hit ? hit[0] : String(name || '');
+}
+
+function sheetItemOptions() {
+  return Object.values(sheetItemNames());
+}
+
+function findSheetItem(name) {
+  const key = normalizeText(toAppItemName(name));
+  if (!key) return null;            // 빈 문자열은 includes에서 모든 것과 일치한다
+  const hit = Object.entries(sheetItemNames()).find(([app]) => {
+    const a = normalizeText(app);
+    return a.includes(key) || key.includes(a);
   });
-  return hit || String(name || '').trim();
+  return hit ? hit[1] : null;
+}
+
+function toSheetItemName(name) {
+  return findSheetItem(name) || String(name || '').trim();
 }
 
 // 시트 드롭다운에 없는 품목은 이 대장으로 신청할 수 없다.
 function isSheetItem(name) {
-  const key = normalizeText(name || '');
-  if (!key) return false;           // 빈 문자열은 includes에서 모든 것과 일치한다
-  return sheetItemOptions().some(opt => {
-    const o = normalizeText(opt);
-    return !!o && (o === key || o.includes(key) || key.includes(o));
-  });
+  return !!findSheetItem(name);
 }
 
 // 신청 한 건을 시트 행으로. 값이 없는 칸은 빈 문자열로 남긴다.
@@ -5123,7 +5135,7 @@ function getLinkedSheetRows() {
 }
 
 function findPromoItemByName(name) {
-  const target = normalizeText(name || '');
+  const target = normalizeText(toAppItemName(name));
   if (!target) return null;
   return promoItems.find(p => {
     const pn = normalizeText(p.name);
@@ -5165,11 +5177,13 @@ function syncSheetSpends() {
 // 구글시트는 '종이컵(1,000개)'처럼 괄호 앞 공백이 달라 양방향 includes가 모두 실패하고
 // 면제 대상이 그대로 차감됐다. 공백·괄호·쉼표를 지운 뒤 비교한다.
 function isRegularPromoForClinic(clinic, itemName) {
-  const item = normalizeText(itemName || '');
+  const item = normalizeText(toAppItemName(itemName));
+  const isMini = text => text.startsWith('미니각티슈');
   if (!item) return false;
   return (clinic?.regularPromos || []).some(name => {
-    const key = normalizeText(name || '');
-    return key && (item.includes(key) || key.includes(item));
+    const key = normalizeText(toAppItemName(name));
+    // 미니각티슈는 각티슈와 다른 품목이다. '각티슈'가 글자로 들어 있다고 면제하지 않는다.
+    return key && isMini(key) === isMini(item) && (item.includes(key) || key.includes(item));
   });
 }
 
@@ -5411,6 +5425,7 @@ function findClinicByName(name) {
 // 품목명 정규화: 구글시트 raw 이름 → promoItems 내 정확한 이름으로 매핑
 function matchPromoItem(rawName) {
   if (!rawName) return rawName;
+  rawName = toAppItemName(rawName);
   const exact = promoItems.find(p => p.name === rawName);
   if (exact) return exact.name;
   const normRaw = normalizeText(rawName);
@@ -5539,6 +5554,7 @@ function parseDispatchText(text) {
 function parseFreeFormDispatch(line, year) {
   let text = line
     .replace(/안녕하세요|감사합니다|수고하세요|부탁드립니다|출고해주세요|출고 완료|발송 완료/g, '')
+    .replace(/미니\s+각티슈/g, '미니각티슈')
     .trim();
   if (!text) return null;
 
