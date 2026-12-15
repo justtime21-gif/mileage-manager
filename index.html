@@ -555,7 +555,7 @@
 
                 <div class="form-group" style="margin-bottom:16px">
                   <label>차감 날짜</label>
-                  <input type="date" id="redeem-date">
+                  <input type="date" id="redeem-date" onchange="renderRedeemPromoGrid();calcRedeemTotal()">
                 </div>
 
                 <div style="margin-bottom:16px">
@@ -1126,7 +1126,7 @@
         </div>
         <div class="form-group">
           <label>날짜 *</label>
-          <input type="date" id="spend-edit-date" style="width:100%;padding:8px;border:1px solid var(--gray-300);border-radius:8px;font-size:14px">
+          <input type="date" id="spend-edit-date" onchange="onSpendDateChange()" style="width:100%;padding:8px;border:1px solid var(--gray-300);border-radius:8px;font-size:14px">
         </div>
       </div>
       <div class="form-group">
@@ -1673,12 +1673,12 @@ function migrateBrochureDrugs() {
 
 function getDefaultPromoItems() {
   return [
-    { id: uid(), name: '종이컵 (1,000개)', price: 13000, category: '소모품' },
-    { id: uid(), name: '각티슈 (24개)', price: 37000, category: '소모품' },
+    { id: uid(), name: '종이컵 (1,000개)', price: 16500, nextPrice: 13000, nextPriceFrom: '2027-01-01', category: '소모품' },
+    { id: uid(), name: '각티슈 (24개)', price: 42500, nextPrice: 37000, nextPriceFrom: '2027-01-01', category: '소모품' },
     { id: 'promo-mini-tissue-36', name: '미니각티슈 (36개)', price: 37000, category: '소모품' },
-    { id: uid(), name: '아이스팩 (200개/1박스)', price: 82000, category: '소모품' },
+    { id: uid(), name: '아이스팩 (200개/1박스)', price: 115500, nextPrice: 82000, nextPriceFrom: '2027-01-01', category: '소모품' },
     { id: uid(), name: '위생방수지 (100매)', price: 4900, category: '소모품' },
-    { id: uid(), name: '핸드페이퍼 타월 (5,000매)', price: 34000, category: '소모품' },
+    { id: uid(), name: '핸드페이퍼 타월 (5,000매)', price: 37000, nextPrice: 34000, nextPriceFrom: '2027-01-01', category: '소모품' },
     { id: uid(), name: '뷰센 H (10개)', price: 54000, category: '치과용품' },
     { id: uid(), name: '뷰센 7 (10개)', price: 54000, category: '치과용품' },
     { id: uid(), name: '뷰센 15 (10개)', price: 54000, category: '치과용품' },
@@ -1689,17 +1689,17 @@ function getDefaultPromoItems() {
     { id: uid(), name: '뷰센 G (10개)', price: 54000, category: '치과용품' },
     { id: uid(), name: '뷰센 O (10개)', price: 54000, category: '치과용품' },
     { id: uid(), name: '뷰센 더블와이드 칫솔 *12EA', price: 24000, category: '치과용품' },
-    { id: uid(), name: '뷰센 S + 칫솔 1:1 세트', price: 8000, category: '치과용품' },
-    { id: uid(), name: '뷰센 C + 칫솔 1:1 세트', price: 8000, category: '치과용품' },
-    { id: uid(), name: '뷰센 G + 칫솔 1:1 세트', price: 8000, category: '치과용품' },
-    { id: uid(), name: '뷰센 30 + 칫솔 1:1 세트', price: 8000, category: '치과용품' },
+    { id: uid(), name: '뷰센 S + 칫솔 1:1 세트', price: 7600, nextPrice: 8000, nextPriceFrom: '2027-01-01', category: '치과용품' },
+    { id: uid(), name: '뷰센 C + 칫솔 1:1 세트', price: 7600, nextPrice: 8000, nextPriceFrom: '2027-01-01', category: '치과용품' },
+    { id: uid(), name: '뷰센 G + 칫솔 1:1 세트', price: 7600, nextPrice: 8000, nextPriceFrom: '2027-01-01', category: '치과용품' },
+    { id: uid(), name: '뷰센 30 + 칫솔 1:1 세트', price: 7600, nextPrice: 8000, nextPriceFrom: '2027-01-01', category: '치과용품' },
     { id: uid(), name: '리도카글액 500ml', price: 15200, category: '약제' },
     { id: uid(), name: '리도카겔 30G', price: 19400, category: '약제' },
     { id: uid(), name: '제로미아액 40ML', price: 7000, category: '약제' },
     { id: uid(), name: 'PDRN(5)', price: 99000, category: '약제' },
     { ...COOLZERO_GARGLE, hideInList: true },
     { id: uid(), name: '오스타민D 덴탈세트', price: 24000, category: '선물세트' },
-    { id: uid(), name: '오스템 패밀리 여행용키트 4개입', price: 15000, category: '선물세트' },
+    { id: uid(), name: '오스템 패밀리 여행용키트 4개입', price: 13500, nextPrice: 15000, nextPriceFrom: '2027-01-01', category: '선물세트' },
   ];
 }
 
@@ -4067,7 +4067,7 @@ function renderRedeemPromoGrid() {
     <div class="promo-card ${selectedPromoItems[p.id] ? 'selected' : ''}" onclick="togglePromoItem('${p.id}')">
       ${regular ? '<div class="promo-badge promo-badge-regular">정기</div>' : orders ? `<div class="promo-badge">${orders}회 주문</div>` : ''}
       <div class="promo-name">${p.name}</div>
-      <div class="promo-price">${fmt(p.price)}</div>
+      <div class="promo-price">${fmt(promoPrice(p, document.getElementById('redeem-date')?.value || today()))}</div>
       ${selectedPromoItems[p.id] ? `<div class="text-sm" style="margin-top:4px">수량: <input type="number" min="1" value="${selectedPromoItems[p.id]}" onclick="event.stopPropagation()" oninput="setPromoQty('${p.id}', this.value)" style="width:50px;border:1px solid var(--gray-300);border-radius:4px;padding:2px 4px;font-size:12px"></div>` : ''}
     </div>
   `).join('');
@@ -4122,11 +4122,12 @@ function calcRedeemTotal() {
   // 병행 거래처만 면제한다. 발송전용은 어차피 전액 차감 없음이라 아래에서 따로 처리된다.
   const exempt = it => !!c?.dualTrack && isRegularPromoForClinic(c, it);
 
+  const redeemDate = document.getElementById('redeem-date').value || today();
   let total = 0, deductTotal = 0;
   Object.entries(selectedPromoItems).forEach(([id, qty]) => {
     const p = promoItems.find(x => x.id === id);
     if (!p) return;
-    const amount = p.price * qty;
+    const amount = promoPrice(p, redeemDate) * qty;
     total += amount;
     if (!exempt(p.name)) deductTotal += amount;
   });
@@ -4175,7 +4176,9 @@ function saveRedeem() {
   const items = [
     ...Object.entries(selectedPromoItems).map(([id, qty]) => {
       const p = promoItems.find(x => x.id === id);
-      return p ? { name: p.name, qty, price: p.price, amount: p.price * qty } : null;
+      if (!p) return null;
+      const price = promoPrice(p, date || today());
+      return { name: p.name, qty, price, amount: price * qty };
     }).filter(Boolean),
     ...customRedeemItems.filter(r => r.name && r.price).map(r => ({ name: r.name, qty: 1, price: parseFloat(r.price), amount: parseFloat(r.price) }))
   ];
@@ -4392,7 +4395,7 @@ function buildPromoListCanvas() {
       ctx.font = `bold 14px ${F}`;
       ctx.fillStyle = '#059669';
       ctx.textAlign = 'right';
-      ctx.fillText(fmtNum(p.price) + '원', W - 36, y + 25);
+      ctx.fillText(fmtNum(promoPrice(p, today())) + '원', W - 36, y + 25);
       ctx.strokeStyle = '#f3f4f6';
       ctx.lineWidth = 0.5;
       ctx.beginPath();
@@ -4591,7 +4594,7 @@ function showPromoDetail(id) {
   document.getElementById('promo-detail-title').textContent = p.name;
   document.getElementById('promo-detail-body').innerHTML = `
     ${p.img ? `<img src="${p.img}" alt="${escapeHtml(p.name)}" style="width:100%;max-height:260px;object-fit:contain;border:1px solid var(--gray-200);border-radius:8px;margin-bottom:14px">` : ''}
-    <div style="font-size:13px;color:var(--gray-500);margin-bottom:14px">${fmt(p.price)} · ${escapeHtml(p.category || '분류 없음')}</div>
+    <div style="font-size:13px;color:var(--gray-500);margin-bottom:14px">${fmt(promoPrice(p, today()))}${p.nextPriceFrom > today() ? ` (${p.nextPriceFrom}부터 ${fmt(p.nextPrice)})` : ''} · ${escapeHtml(p.category || '분류 없음')}</div>
     ${rows
       ? `<table style="width:100%;border-collapse:collapse;font-size:14px;border:1px solid var(--gray-200);border-radius:8px;overflow:hidden">${rows}</table>`
       : '<div style="font-size:14px;color:var(--gray-500)">등록된 상세 정보가 없습니다. 「수정」에서 링크와 상세 정보를 입력하세요.</div>'}
@@ -4608,7 +4611,7 @@ function renderPromoItems() {
   tbody.innerHTML = sorted.map(p => `
     <tr>
       <td><button onclick="showPromoDetail('${p.id}')" style="background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--primary);text-decoration:underline;cursor:pointer;text-align:left">${escapeHtml(p.name)}</button></td>
-      <td class="td-num">${fmtNum(p.price)}</td>
+      <td class="td-num">${fmtNum(promoPrice(p, today()))}${p.nextPriceFrom > today() ? `<div class="text-sm" style="color:var(--gray-500)">${p.nextPriceFrom}부터 ${fmtNum(p.nextPrice)}</div>` : ''}</td>
       <td><span class="badge badge-gray">${p.category || '-'}</span>${p.hideInList ? '<span class="badge badge-gray" style="margin-left:4px">목록 숨김</span>' : ''}</td>
       <td>
         <button class="btn btn-outline btn-sm" onclick="editPromoItem('${p.id}')">수정</button>
@@ -4623,7 +4626,7 @@ function openPromoModal(id = null) {
   if (id) {
     const p = promoItems.find(x => x.id === id);
     document.getElementById('pm-name').value = p.name;
-    document.getElementById('pm-price').value = p.price;
+    document.getElementById('pm-price').value = promoPrice(p, today());
     document.getElementById('pm-category').value = p.category || '';
     document.getElementById('pm-url').value = p.mallUrl || PROMO_MALL_INFO[p.name]?.url || '';
     document.getElementById('pm-spec').value = p.spec || PROMO_MALL_INFO[p.name]?.spec || '';
@@ -4652,7 +4655,11 @@ function savePromoItem() {
   if (mallUrl && !/^https?:\/\//i.test(mallUrl)) return alert('링크는 http:// 또는 https:// 로 시작해야 합니다.');
   if (editingPromoId) {
     const p = promoItems.find(x => x.id === editingPromoId);
-    Object.assign(p, { name, price, category, mallUrl, spec, hideInList, img: pendingPromoImg });
+    // 새 단가가 시작된 뒤 단가를 고치면 예약을 지운다. 단가를 안 고쳤으면 옛 단가와 예약을 그대로 둔다.
+    const started = p.nextPriceFrom && today() >= p.nextPriceFrom;
+    if (!started) p.price = price;
+    else if (price !== p.nextPrice) { p.price = price; delete p.nextPrice; delete p.nextPriceFrom; }
+    Object.assign(p, { name, category, mallUrl, spec, hideInList, img: pendingPromoImg });
   } else {
     promoItems.push({ id: uid(), name, price, category, mallUrl, spec, hideInList, img: pendingPromoImg });
   }
@@ -5134,6 +5141,12 @@ function getLinkedSheetRows() {
   return new Set(transactions.filter(t => t.sheetRow).map(t => t.sheetRow));
 }
 
+// 판촉물 단가는 출고 날짜로 고른다. 예약된 새 단가(nextPrice)는 시작일(nextPriceFrom) 출고분부터만 쓴다.
+// 이미 저장된 차감 기록은 그때 단가를 그대로 갖고 있어 여기를 거치지 않는다.
+function promoPrice(item, date) {
+  return item?.nextPriceFrom && date >= item.nextPriceFrom ? item.nextPrice : (item?.price || 0);
+}
+
 function findPromoItemByName(name) {
   const target = normalizeText(toAppItemName(name));
   if (!target) return null;
@@ -5159,10 +5172,11 @@ function syncSheetSpends() {
     if (!item) return;
 
     const qty = record.quantity || 1;
-    const amount = item.price * qty;
+    const price = promoPrice(item, record.sentDate);
+    const amount = price * qty;
     transactions.push({
       id: uid(), clinicId: clinic.id, type: 'spend', amount,
-      items: [{ name: item.name, qty, price: item.price, amount }],
+      items: [{ name: item.name, qty, price, amount }],
       date: record.sentDate, memo: '구글시트 출고 자동 반영',
       createdAt: Date.now(), sheetRow: record.row,
     });
@@ -5267,10 +5281,26 @@ function deleteTx(id) {
 let _editSpendId = null;
 let _editSpendItems = [];
 
+function renderSpendPromoOptions() {
+  const date = document.getElementById('spend-edit-date').value || today();
+  document.getElementById('spend-edit-add-item').innerHTML = '<option value="">+ 품목 선택</option>' +
+    promoItems.map(p => `<option value="${p.id}">${p.name} (${fmt(promoPrice(p, date))})</option>`).join('');
+}
+
+// 새로 추가하는 차감만 날짜에 맞춰 단가를 다시 고른다. 저장된 기록을 고칠 때는 그때 단가를 지킨다.
+function onSpendDateChange() {
+  const date = document.getElementById('spend-edit-date').value || today();
+  if (!_editSpendId) _editSpendItems = _editSpendItems.map(it => {
+    const p = promoItems.find(x => x.name === it.name);
+    const price = p ? promoPrice(p, date) : it.price;
+    return { ...it, price, amount: price * it.qty };
+  });
+  renderSpendPromoOptions();
+  renderSpendEditItems();
+}
+
 function _openSpendModal() {
-  const sel = document.getElementById('spend-edit-add-item');
-  sel.innerHTML = '<option value="">+ 품목 선택</option>' +
-    promoItems.map(p => `<option value="${p.id}">${p.name} (${fmt(p.price)})</option>`).join('');
+  renderSpendPromoOptions();
   renderSpendEditItems();
   document.getElementById('spend-edit-modal').classList.add('open');
 }
@@ -5339,7 +5369,10 @@ function addSpendEditItem() {
   if (!p) return;
   const existing = _editSpendItems.find(i => i.name === p.name);
   if (existing) { existing.qty += qty; existing.amount = existing.price * existing.qty; }
-  else _editSpendItems.push({ name: p.name, qty, price: p.price, amount: p.price * qty });
+  else {
+    const price = promoPrice(p, document.getElementById('spend-edit-date').value || today());
+    _editSpendItems.push({ name: p.name, qty, price, amount: price * qty });
+  }
   sel.value = '';
   document.getElementById('spend-edit-add-qty').value = 1;
   renderSpendEditItems();
@@ -5699,7 +5732,7 @@ function saveQuickRecords() {
 
     const txItems = g.items.map(it => {
       const p = promoItems.find(x => x.name === it.item);
-      const price = p?.price || 0;
+      const price = promoPrice(p, g.date);
       return { name: it.item, qty: it.qty, price, amount: price * it.qty };
     });
     // noMileage: 발송 기록만, 차감 없음

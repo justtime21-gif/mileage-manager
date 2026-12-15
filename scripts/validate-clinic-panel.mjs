@@ -355,6 +355,29 @@ assert.equal(byId.t1.items.length, 1);
 // 두 번 돌려도 더 깎이지 않는다
 assert.equal(refundFns.findMischargedRegularItems(RC, RT).length, 0);
 
+// --- 단가는 출고 날짜로 고른다: 27년 새 단가가 26년 출고분에 닿으면 안 된다 ---
+const promoPrice = new Function(`${grab(html, "promoPrice")}; return promoPrice;`)();
+const CUP_ITEM = { price: 16000, nextPrice: 13000, nextPriceFrom: "2027-01-01" };
+assert.equal(promoPrice(CUP_ITEM, "2026-12-31"), 16000);
+assert.equal(promoPrice(CUP_ITEM, "2027-01-01"), 13000);
+assert.equal(promoPrice({ price: 4900 }, "2027-05-01"), 4900);
+assert.equal(promoPrice(undefined, "2027-05-01"), 0);
+
+// 시트 출고 자동 반영도 출고일 단가를 쓰고, 이미 있는 차감은 건드리지 않는다
+const sheetSync = new Function("transactions", "records",
+  `const clinics = [{ id: "k1", name: "가치과" }];
+   const promoItems = [{ name: "종이컵 (1,000개)", price: 16000, nextPrice: 13000, nextPriceFrom: "2027-01-01" }];
+   const dispatchSyncState = { records };
+   const uid = () => "new", save = () => {}, isHeadOfficeDispatchRecord = () => false;
+   const findClinicExactByName = n => clinics.find(c => c.name === n);
+   ${["normalizeText", "sheetItemNames", "toAppItemName", "promoPrice", "findPromoItemByName", "isRegularPromoForClinic", "getLinkedSheetRows", "syncSheetSpends"].map(n => grab(html, n)).join("\n")}
+   syncSheetSpends(); return transactions;`);
+const shipped = (row, sentDate) => ({ row, sentDate, status: "completed", clinicName: "가치과", item: "오스템 종이컵(1,000개입)", quantity: 2 });
+const oldTx = { id: "old", clinicId: "k1", type: "spend", amount: 33000, sheetRow: 1, items: [{ name: "종이컵 (1,000개)", qty: 2, price: 16500, amount: 33000 }] };
+const synced = sheetSync([structuredClone(oldTx)], [shipped(1, "2026-11-16"), shipped(2, "2026-12-30"), shipped(3, "2027-01-04")]);
+assert.deepEqual(synced[0], oldTx);
+assert.deepEqual(synced.slice(1).map(x => x.amount), [32000, 26000]);
+
 // --- 구글시트 붙여넣기 양식 ---
 const sheetFns = new Function(
   `${html.slice(html.indexOf("const SHEET_COLUMNS"), html.indexOf("// 신청 한 건을 시트 행으로"))}` +
