@@ -1363,6 +1363,7 @@ async function hydrateMileageState() {
       migrateBrochureDrugs();
       migrateCombinedPromoItems();
       addCoolzeroGargleOnce();
+      applyPromoPrices2027Once();
       migrateClinicNames();
       save();
       if (hasDiff) {
@@ -1486,9 +1487,27 @@ const COOLZERO_GARGLE = {
   spec: '판매단위: 15개입/box\n품목코드: RECOOLZ-500',
 };
 
+// 리도카글액 500ml가 단종되고 15ML*10EA 포장으로 바뀌었다. 1개(1박스) 단가.
+const LIDOCARGLE_15ML = {
+  id: 'promo-lidocargle-2pct-15ml-10',
+  name: '리도카글액2% (15ML*10EA)',
+  price: 6150,
+  category: '약제',
+  spec: '판매단위: 1ea/pkg\n품목코드: OP-LD0015\n보험코드: 053500271',
+};
+// 27년 가격표에 새로 실린 품목. 구성 C / G / 30 / S.
+const TRAVEL_KIT_100 = {
+  id: 'promo-travel-kit-100',
+  name: '여행용키트 (100개)',
+  price: 350000,
+  category: '선물세트',
+  spec: '구성: C / G / 30 / S',
+};
+
 let promoItems = DB.get('promoItems', getDefaultPromoItems());
 migrateCombinedPromoItems();
 addCoolzeroGargleOnce();
+applyPromoPrices2027Once();
 let transactions = DB.get('transactions', []);
 fixRegularPromoSpends();
 
@@ -1556,6 +1575,24 @@ function addCoolzeroGargleOnce() {
   DB.set('promoAddedCoolzero', true);
   if (promoItems.some(p => p.id === COOLZERO_GARGLE.id || p.name === COOLZERO_GARGLE.name)) return;
   promoItems.push({ ...COOLZERO_GARGLE, hideInList: true });
+  DB.set('promoItems', promoItems);
+}
+
+// 27년 가격표 반영(저장된 목록용, 기기마다 1회).
+// 리도카글액 500ml는 지난 차감 기록에서 이름을 찾을 수 있게 지우지 않고 목록에서만 숨긴다.
+function applyPromoPrices2027Once() {
+  if (DB.get('promoPrices2027Applied', false)) return;
+  DB.set('promoPrices2027Applied', true);
+  const brush = promoItems.find(p => p.name === '뷰센 더블와이드 칫솔 *12EA');
+  if (brush && !brush.nextPriceFrom && brush.price !== 28000) {
+    brush.nextPrice = 28000;
+    brush.nextPriceFrom = '2027-01-01';
+  }
+  const oldLido = promoItems.find(p => p.name === '리도카글액 500ml');
+  if (oldLido) oldLido.hideInList = true;
+  [LIDOCARGLE_15ML, TRAVEL_KIT_100].forEach(item => {
+    if (!promoItems.some(p => p.id === item.id || p.name === item.name)) promoItems.push({ ...item });
+  });
   DB.set('promoItems', promoItems);
 }
 
@@ -1688,18 +1725,19 @@ function getDefaultPromoItems() {
     { id: uid(), name: '뷰센 I (10개)', price: 54000, category: '치과용품' },
     { id: uid(), name: '뷰센 G (10개)', price: 54000, category: '치과용품' },
     { id: uid(), name: '뷰센 O (10개)', price: 54000, category: '치과용품' },
-    { id: uid(), name: '뷰센 더블와이드 칫솔 *12EA', price: 24000, category: '치과용품' },
+    { id: uid(), name: '뷰센 더블와이드 칫솔 *12EA', price: 24000, nextPrice: 28000, nextPriceFrom: '2027-01-01', category: '치과용품' },
     { id: uid(), name: '뷰센 S + 칫솔 1:1 세트', price: 7600, nextPrice: 8000, nextPriceFrom: '2027-01-01', category: '치과용품' },
     { id: uid(), name: '뷰센 C + 칫솔 1:1 세트', price: 7600, nextPrice: 8000, nextPriceFrom: '2027-01-01', category: '치과용품' },
     { id: uid(), name: '뷰센 G + 칫솔 1:1 세트', price: 7600, nextPrice: 8000, nextPriceFrom: '2027-01-01', category: '치과용품' },
     { id: uid(), name: '뷰센 30 + 칫솔 1:1 세트', price: 7600, nextPrice: 8000, nextPriceFrom: '2027-01-01', category: '치과용품' },
-    { id: uid(), name: '리도카글액 500ml', price: 15200, category: '약제' },
+    { ...LIDOCARGLE_15ML },
     { id: uid(), name: '리도카겔 30G', price: 19400, category: '약제' },
     { id: uid(), name: '제로미아액 40ML', price: 7000, category: '약제' },
     { id: uid(), name: 'PDRN(5)', price: 99000, category: '약제' },
     { ...COOLZERO_GARGLE, hideInList: true },
     { id: uid(), name: '오스타민D 덴탈세트', price: 24000, category: '선물세트' },
     { id: uid(), name: '오스템 패밀리 여행용키트 4개입', price: 13500, nextPrice: 15000, nextPriceFrom: '2027-01-01', category: '선물세트' },
+    { ...TRAVEL_KIT_100 },
   ];
 }
 
